@@ -11,6 +11,7 @@ const MAX_CARD_H = 480;
 const FONT_SIZES = [34, 32, 30, 28, 26];
 const BROWN = "#7a3e10";
 
+const isKakao = /KAKAOTALK/i.test(navigator.userAgent);
 const canvas = document.getElementById("card");
 const ctx = canvas.getContext("2d");
 const openBtn = document.getElementById("open");
@@ -137,12 +138,50 @@ function placeOpenButton() {
   });
 }
 
-/** 결과 화면으로 전환한다(저장 + 접근성 텍스트 + 버튼 표시). */
+/** 결과 화면으로 전환한다(접근성 텍스트 + 버튼 표시). */
 function showResult(scene) {
   openBtn.hidden = true;
   document.getElementById("verse-text").textContent = `${scene.verse.ref} ${scene.verse.text}`;
   document.getElementById("actions").hidden = false;
 }
+
+const FILE_NAME = "2027-올해의말씀.png";
+let shotFile = null; // 클릭 시 바로 share()를 부르기 위해 미리 만들어 둔다(Safari 사용자 활성화 제한)
+
+/** 완성된 캔버스를 PNG 파일로 만들어 둔다. */
+function prepareFile() {
+  canvas.toBlob((blob) => {
+    if (blob) shotFile = new File([blob], FILE_NAME, { type: "image/png" });
+  }, "image/png");
+}
+
+/** 다운로드·공유가 막힌 환경용: 이미지를 띄우고 길게 눌러 저장하게 한다. */
+function showFallback() {
+  document.getElementById("fallback-img").src = canvas.toDataURL("image/png");
+  document.getElementById("fallback").showModal();
+}
+
+/** 이미지 저장: 카톡 인앱은 다운로드가 막혀 있어 바로 대체 화면을 띄운다. */
+function saveImage() {
+  if (isKakao || !shotFile) return showFallback();
+  const url = URL.createObjectURL(shotFile);
+  const a = Object.assign(document.createElement("a"), { href: url, download: FILE_NAME });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+/** 이미지 공유: 시스템 공유 시트를 쓰고, 지원하지 않으면 대체 화면. */
+async function shareImage() {
+  if (!shotFile || !navigator.canShare?.({ files: [shotFile] })) return showFallback();
+  try {
+    await navigator.share({ files: [shotFile], title: "2027 올해의 말씀" });
+  } catch (e) {
+    if (e.name !== "AbortError") showFallback(); // 사용자가 닫은 경우는 무시
+  }
+}
+
+document.getElementById("save").addEventListener("click", saveImage);
+document.getElementById("share").addEventListener("click", shareImage);
 
 async function main() {
   const saved = loadResult();
@@ -163,6 +202,7 @@ async function main() {
   if (saved) {
     render(scene, 1);
     showResult(scene);
+    prepareFile();
     return;
   }
 
@@ -176,6 +216,7 @@ async function main() {
       const t = Math.min((now - start) / 500, 1);
       render(scene, t);
       if (t < 1) requestAnimationFrame(step);
+      else prepareFile();
     };
     requestAnimationFrame(step);
   }, { once: true });
