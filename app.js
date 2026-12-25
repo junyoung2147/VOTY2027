@@ -148,17 +148,28 @@ function showResult(scene) {
 const FILE_NAME = "2027-올해의말씀.png";
 let shotFile = null; // 클릭 시 바로 share()를 부르기 위해 미리 만들어 둔다(Safari 사용자 활성화 제한)
 
+const TAINT_MSG = "캔버스를 이미지로 내보낼 수 없습니다. file://로 열면 브라우저가 막으니 " +
+  "로컬 서버(python -m http.server)나 GitHub Pages 주소로 열어 주세요.";
+
 /** 완성된 캔버스를 PNG 파일로 만들어 둔다. */
 function prepareFile() {
-  canvas.toBlob((blob) => {
-    if (blob) shotFile = new File([blob], FILE_NAME, { type: "image/png" });
-  }, "image/png");
+  try {
+    canvas.toBlob((blob) => {
+      if (blob) shotFile = new File([blob], FILE_NAME, { type: "image/png" });
+    }, "image/png");
+  } catch (e) {
+    console.error(TAINT_MSG, e);
+  }
 }
 
 /** 다운로드·공유가 막힌 환경용: 이미지를 띄우고 길게 눌러 저장하게 한다. */
 function showFallback() {
-  document.getElementById("fallback-img").src = canvas.toDataURL("image/png");
-  document.getElementById("fallback").showModal();
+  try {
+    document.getElementById("fallback-img").src = canvas.toDataURL("image/png");
+    document.getElementById("fallback").showModal();
+  } catch (e) {
+    console.error(TAINT_MSG, e);
+  }
 }
 
 /** 이미지 저장: 카톡 인앱은 다운로드가 막혀 있어 바로 대체 화면을 띄운다. */
