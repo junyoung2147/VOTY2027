@@ -222,4 +222,16 @@ async function main() {
   }, { once: true });
 }
 
+// 카톡 인앱 브라우저: 외부 브라우저 열기를 세션당 한 번만 시도(비공식 스킴, 안드로이드는 실패할 수 있음)
+if (isKakao) {
+  document.getElementById("kakao-banner").hidden = false;
+  if (!sessionStorage.getItem("kakaoTried")) {
+    sessionStorage.setItem("kakaoTried", "1");
+    // 로딩이 끝난 뒤 시도: 스킴이 실패해도 이미지 로딩이 끊기지 않게
+    addEventListener("load", () => {
+      location.href = "kakaotalk://web/openExternal?url=" + encodeURIComponent(location.href);
+    });
+  }
+}
+
 main();

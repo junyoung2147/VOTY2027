@@ -6,6 +6,7 @@ body {
   background: #e8dfd1;
   font-family: Pretendard, -apple-system, "Malgun Gothic", sans-serif;
   color: #3a3330;
+  word-break: keep-all;
 }
 
 main {
@@ -15,6 +16,16 @@ main {
 }
 
 .stage { position: relative; }
+
+.kakao-banner {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #f6f3ec;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: center;
+}
 
 #card {
   display: block;
