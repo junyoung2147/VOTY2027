@@ -1,5 +1,5 @@
 // 사진을 추가하면 이 숫자만 바꾼다 (photos/2026pic_1.jpg ~ 2026pic_N.jpg)
-const PIC_COUNT = 3;
+const PIC_COUNT = 8;
 const STORE_KEY = "voty2027";
 
 // 1080×1350 캔버스 좌표. 화면과 저장 이미지가 같은 그림을 쓴다.
