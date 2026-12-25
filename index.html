@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>2027 올해의 말씀</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <div class="stage">
+      <canvas id="card" width="1080" height="1350" role="img" aria-label="2027 올해의 말씀 카드"></canvas>
+      <button id="open" type="button" class="open-btn" aria-label="메시지 확인하기"></button>
+    </div>
+    <p id="verse-text" class="sr-only" aria-live="polite"></p>
+    <div id="actions" class="actions" hidden>
+      <button id="save" type="button">이미지 저장</button>
+      <button id="share" type="button">공유하기</button>
+    </div>
+  </main>
+  <script src="verses.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

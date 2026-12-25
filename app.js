@@ -1,0 +1,184 @@
+// 사진을 추가하면 이 숫자만 바꾼다 (photos/2026pic_1.jpg ~ 2026pic_N.jpg)
+const PIC_COUNT = 3;
+const STORE_KEY = "voty2027";
+
+// 1080×1350 캔버스 좌표. 화면과 저장 이미지가 같은 그림을 쓴다.
+const W = 1080, H = 1350;
+const SCREEN = { x: 198, y: 339, w: 674, h: 1011 }; // frame.png의 투명 화면 영역(+2px 여유)
+const CARD = { x: 117, w: 846, bottom: 1240, r: 40, padX: 63, padTop: 58, padBottom: 60 };
+const CLOSED_H = 150;
+const MAX_CARD_H = 480;
+const FONT_SIZES = [34, 32, 30, 28, 26];
+const BROWN = "#7a3e10";
+
+const canvas = document.getElementById("card");
+const ctx = canvas.getContext("2d");
+const openBtn = document.getElementById("open");
+
+/** 0 이상 n 미만 정수 하나를 무작위로 고른다. */
+const randInt = (n) => Math.floor(Math.random() * n);
+
+/** 저장된 결과를 읽는다. 범위를 벗어나거나 깨진 값이면 null. */
+function loadResult() {
+  try {
+    const r = JSON.parse(localStorage.getItem(STORE_KEY));
+    const ok = Number.isInteger(r?.v) && r.v >= 0 && r.v < VERSES.length &&
+      Number.isInteger(r?.p) && r.p >= 1 && r.p <= PIC_COUNT;
+    return ok ? r : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 이미지를 불러온다. 실패하면 null로 끝난다(빈 화면으로 그린다). */
+function loadImage(src) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+/** 띄어쓰기 단위로 줄을 나눈다(CSS keep-all과 같은 규칙). */
+function wrap(text, maxWidth) {
+  const lines = [];
+  let line = "";
+  for (const word of text.split(/\s+/)) {
+    const next = line ? `${line} ${word}` : word;
+    if (line && ctx.measureText(next).width > maxWidth) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = next;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+/** 말씀 카드 레이아웃: 높이 상한 안에 들어가는 가장 큰 글자 크기를 고른다. */
+function layoutVerse(verse) {
+  const textW = CARD.w - CARD.padX * 2;
+  for (const size of FONT_SIZES) {
+    ctx.font = `400 ${size}px Pretendard, sans-serif`;
+    const lines = wrap(verse.text, textW);
+    const lineH = Math.round(size * 1.6);
+    const h = CARD.padTop + 34 + 30 + lines.length * lineH + CARD.padBottom - (lineH - size);
+    if (h <= MAX_CARD_H || size === FONT_SIZES.at(-1)) return { size, lines, lineH, h };
+  }
+}
+
+/** 카드 배경(둥근 사각형 + 그림자)을 그린다. */
+function drawCardBox(top, h) {
+  ctx.save();
+  ctx.shadowColor = "rgb(40 25 10 / 0.18)";
+  ctx.shadowBlur = 40;
+  ctx.shadowOffsetY = 12;
+  ctx.fillStyle = "rgb(246 243 236 / 0.97)";
+  ctx.beginPath();
+  ctx.roundRect(CARD.x, top, CARD.w, h, CARD.r);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** 사진을 화면 영역에 cover 방식으로 그린다. */
+function drawPhoto(img) {
+  ctx.fillStyle = "#2b2b2b";
+  ctx.fillRect(SCREEN.x, SCREEN.y, SCREEN.w, SCREEN.h);
+  if (!img) return;
+  const s = Math.max(SCREEN.w / img.width, SCREEN.h / img.height);
+  const w = img.width * s, h = img.height * s;
+  ctx.drawImage(img, SCREEN.x + (SCREEN.w - w) / 2, SCREEN.y + (SCREEN.h - h) / 2, w, h);
+}
+
+/** 전체 카드를 그린다. t=0이면 '메시지 확인하기', t=1이면 말씀. 사이 값은 교차 페이드. */
+function render({ frame, photo, verse }, t) {
+  ctx.clearRect(0, 0, W, H);
+  drawPhoto(photo);
+  if (frame) ctx.drawImage(frame, 0, 0, W, H);
+
+  if (t < 1) {
+    ctx.globalAlpha = 1 - t;
+    const top = CARD.bottom - CLOSED_H;
+    drawCardBox(top, CLOSED_H);
+    ctx.fillStyle = BROWN;
+    ctx.font = "700 38px Pretendard, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("메시지 확인하기", W / 2, top + CLOSED_H / 2);
+  }
+  if (t > 0) {
+    ctx.globalAlpha = t;
+    const L = layoutVerse(verse);
+    const top = CARD.bottom - L.h;
+    drawCardBox(top, L.h);
+    const x = CARD.x + CARD.padX;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.fillStyle = BROWN;
+    ctx.font = "700 34px Pretendard, sans-serif";
+    ctx.fillText(verse.ref, x, top + CARD.padTop);
+    ctx.fillStyle = "#45403c";
+    ctx.font = `400 ${L.size}px Pretendard, sans-serif`;
+    L.lines.forEach((line, i) => ctx.fillText(line, x, top + CARD.padTop + 34 + 30 + i * L.lineH));
+  }
+  ctx.globalAlpha = 1;
+}
+
+/** 투명 버튼을 닫힌 카드 위치에 맞춘다. */
+function placeOpenButton() {
+  const top = CARD.bottom - CLOSED_H;
+  Object.assign(openBtn.style, {
+    left: `${(CARD.x / W) * 100}%`,
+    top: `${(top / H) * 100}%`,
+    width: `${(CARD.w / W) * 100}%`,
+    height: `${(CLOSED_H / H) * 100}%`,
+  });
+}
+
+/** 결과 화면으로 전환한다(저장 + 접근성 텍스트 + 버튼 표시). */
+function showResult(scene) {
+  openBtn.hidden = true;
+  document.getElementById("verse-text").textContent = `${scene.verse.ref} ${scene.verse.text}`;
+  document.getElementById("actions").hidden = false;
+}
+
+async function main() {
+  const saved = loadResult();
+  const v = saved ? saved.v : randInt(VERSES.length);
+  const p = saved ? saved.p : randInt(PIC_COUNT) + 1;
+
+  // 캔버스에는 웹폰트 로딩이 자동으로 걸리지 않아 먼저 기다린다
+  await Promise.all([
+    document.fonts.load("400 34px Pretendard"),
+    document.fonts.load("700 34px Pretendard"),
+  ]).catch(() => {});
+  const [frame, photo] = await Promise.all([
+    loadImage("assets/frame.png"),
+    loadImage(`photos/2026pic_${p}.jpg`),
+  ]);
+  const scene = { frame, photo, verse: VERSES[v] };
+
+  if (saved) {
+    render(scene, 1);
+    showResult(scene);
+    return;
+  }
+
+  render(scene, 0);
+  placeOpenButton();
+  openBtn.addEventListener("click", () => {
+    localStorage.setItem(STORE_KEY, JSON.stringify({ v, p }));
+    showResult(scene);
+    const start = performance.now();
+    const step = (now) => {
+      const t = Math.min((now - start) / 500, 1);
+      render(scene, t);
+      if (t < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }, { once: true });
+}
+
+main();

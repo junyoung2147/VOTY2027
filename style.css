@@ -1,0 +1,62 @@
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: #e8dfd1;
+  font-family: Pretendard, -apple-system, "Malgun Gothic", sans-serif;
+  color: #3a3330;
+}
+
+main {
+  max-width: 540px;
+  margin: 0 auto;
+  padding: 16px 16px 32px;
+}
+
+.stage { position: relative; }
+
+#card {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  box-shadow: 0 8px 30px rgb(60 40 20 / 0.15);
+}
+
+/* 캔버스 위 카드 영역에 겹치는 투명 버튼. 위치는 app.js가 지정 */
+.open-btn {
+  position: absolute;
+  border: 0;
+  background: transparent;
+  border-radius: 3.5% / 10%;
+  cursor: pointer;
+}
+.open-btn:focus-visible { outline: 3px solid #7a3e10; outline-offset: 2px; }
+
+.actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 16px;
+}
+.actions[hidden] { display: none; }
+.actions button {
+  flex: 1;
+  padding: 14px 0;
+  border: 0;
+  border-radius: 12px;
+  font: 600 16px/1 inherit;
+  font-family: inherit;
+  cursor: pointer;
+  background: #f6f3ec;
+  color: #7a3e10;
+}
+.actions button#share { background: #7a3e10; color: #fff; }
+
+.sr-only {
+  position: absolute;
+  width: 1px; height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
