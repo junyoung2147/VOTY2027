@@ -256,6 +256,7 @@ function showFallback() {
 
 /** 이미지 저장: 카톡 인앱은 다운로드가 막혀 있어 바로 대체 화면을 띄운다. */
 function saveImage() {
+  console.log(shotFile);
   if (isKakao || !shotFile) return showFallback();
   const url = URL.createObjectURL(shotFile);
   const a = Object.assign(document.createElement("a"), { href: url, download: FILE_NAME });
@@ -308,8 +309,8 @@ async function main() {
     await animate(900, (t) => render(scene, { card: 1, pic: t }));
     showResult(scene);
     prepareFile();
-}
   }, { once: true });
+}
 
 // 카톡 인앱 브라우저: 외부 브라우저 열기를 세션당 한 번만 시도(비공식 스킴, 안드로이드는 실패할 수 있음)
 if (isKakao) {
