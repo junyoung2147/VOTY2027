@@ -74,17 +74,37 @@ const FONT_MIN = 22, FONT_MAX = 46;
 let fontSize = null;     // null이면 자동(긴 구절은 작게)
 let shownScene = null;   // 결과가 표시된 뒤에만 휠 조절 허용
 
-/** 결과 화면에서 마우스 휠로 말씀 글자 크기를 2px씩 조절한다. */
+/** 현재 말씀 글자 크기(직접 정한 값이 없으면 자동 크기). */
+const currentFontSize = () => fontSize ?? layoutVerse(shownScene.verse).size;
+
+/** 글자 크기를 범위 안으로 맞춰 적용하고 다시 그린다. */
 let refreshTimer;
-canvas.addEventListener("wheel", (e) => {
-  if (!shownScene) return;
-  e.preventDefault(); // 카드 위에서는 페이지 스크롤 대신 크기 조절
-  const cur = fontSize ?? layoutVerse(shownScene.verse).size;
-  fontSize = Math.min(FONT_MAX, Math.max(FONT_MIN, cur + (e.deltaY < 0 ? 2 : -2)));
+function setFontSize(size) {
+  fontSize = Math.min(FONT_MAX, Math.max(FONT_MIN, Math.round(size)));
   render(shownScene, { card: 1, pic: 1 });
   clearTimeout(refreshTimer);
   refreshTimer = setTimeout(prepareFile, 300); // 저장 이미지도 바뀐 크기로 다시 만든다
+}
+
+// 마우스 휠: 2px씩. 카드 위에서는 페이지 스크롤 대신 크기 조절
+canvas.addEventListener("wheel", (e) => {
+  if (!shownScene) return;
+  e.preventDefault();
+  setFontSize(currentFontSize() + (e.deltaY < 0 ? 2 : -2));
 }, { passive: false });
+
+// 두 손가락 핀치: 벌린 비율만큼 키운다
+let pinch = null;
+const touchDist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+canvas.addEventListener("touchstart", (e) => {
+  if (shownScene && e.touches.length === 2) pinch = { dist: touchDist(e.touches), size: currentFontSize() };
+});
+canvas.addEventListener("touchmove", (e) => {
+  if (!pinch || e.touches.length !== 2) return;
+  e.preventDefault(); // 브라우저 화면 확대 대신 글자 크기 조절
+  setFontSize(pinch.size * touchDist(e.touches) / pinch.dist);
+}, { passive: false });
+canvas.addEventListener("touchend", (e) => { if (e.touches.length < 2) pinch = null; });
 
 /** 카드 배경(둥근 사각형 + 그림자)을 그린다. */
 function drawCardBox(top, h) {
@@ -292,9 +312,9 @@ async function main() {
     await animate(500, (t) => render(scene, { notif: 1 - t, card: t }));
     await sleep(300);
     await animate(900, (t) => render(scene, { card: 1, pic: t }));
-    prepareFile();
     showResult(scene);
   }, { once: true });
+    prepareFile();
 }
 
 // 카톡 인앱 브라우저: 외부 브라우저 열기를 세션당 한 번만 시도(비공식 스킴, 안드로이드는 실패할 수 있음)

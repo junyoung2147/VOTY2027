@@ -33,6 +33,7 @@ main {
   height: auto;
   border-radius: 12px;
   box-shadow: 0 8px 30px rgb(60 40 20 / 0.15);
+  touch-action: pan-y; /* 한 손가락 스크롤은 유지, 핀치는 글자 크기 조절에 사용 */
 }
 
 /* 캔버스 위 카드 영역에 겹치는 투명 버튼. 위치는 app.js가 지정 */
