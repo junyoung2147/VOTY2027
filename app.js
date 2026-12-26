@@ -292,13 +292,7 @@ async function main() {
   ]);
   const scene = { frame, photo, verse: VERSES[v] };
 
-  if (saved) {
-    render(scene, { card: 1, pic: 1 });
-    showResult(scene);
-    prepareFile();
-    return;
-  }
-
+  // 재방문도 같은 말씀·사진으로 연출을 다시 보여 준다
   // 검은 화면 → 알림 도착 → (알림 터치) → 말씀 → 사진
   openBtn.hidden = true;
   render(scene, {});
@@ -313,9 +307,9 @@ async function main() {
     await sleep(300);
     await animate(900, (t) => render(scene, { card: 1, pic: t }));
     showResult(scene);
-  }, { once: true });
     prepareFile();
 }
+  }, { once: true });
 
 // 카톡 인앱 브라우저: 외부 브라우저 열기를 세션당 한 번만 시도(비공식 스킴, 안드로이드는 실패할 수 있음)
 if (isKakao) {
