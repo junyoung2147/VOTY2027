@@ -60,14 +60,31 @@ function wrap(text, maxWidth) {
 /** 말씀 카드 레이아웃: 높이 상한 안에 들어가는 가장 큰 글자 크기를 고른다. */
 function layoutVerse(verse) {
   const textW = CARD.w - CARD.padX * 2;
-  for (const size of FONT_SIZES) {
+  const sizes = fontSize ? [fontSize] : FONT_SIZES; // 휠로 정한 크기가 있으면 그것만 쓴다
+  for (const size of sizes) {
     ctx.font = `400 ${size}px Pretendard, sans-serif`;
     const lines = wrap(verse.text, textW);
     const lineH = Math.round(size * 1.6);
     const h = CARD.padTop + 34 + 30 + lines.length * lineH + CARD.padBottom - (lineH - size);
-    if (h <= MAX_CARD_H || size === FONT_SIZES.at(-1)) return { size, lines, lineH, h };
+    if (h <= MAX_CARD_H || size === sizes.at(-1)) return { size, lines, lineH, h };
   }
 }
+
+const FONT_MIN = 22, FONT_MAX = 46;
+let fontSize = null;     // null이면 자동(긴 구절은 작게)
+let shownScene = null;   // 결과가 표시된 뒤에만 휠 조절 허용
+
+/** 결과 화면에서 마우스 휠로 말씀 글자 크기를 2px씩 조절한다. */
+let refreshTimer;
+canvas.addEventListener("wheel", (e) => {
+  if (!shownScene) return;
+  e.preventDefault(); // 카드 위에서는 페이지 스크롤 대신 크기 조절
+  const cur = fontSize ?? layoutVerse(shownScene.verse).size;
+  fontSize = Math.min(FONT_MAX, Math.max(FONT_MIN, cur + (e.deltaY < 0 ? 2 : -2)));
+  render(shownScene, { card: 1, pic: 1 });
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(prepareFile, 300); // 저장 이미지도 바뀐 크기로 다시 만든다
+}, { passive: false });
 
 /** 카드 배경(둥근 사각형 + 그림자)을 그린다. */
 function drawCardBox(top, h) {
@@ -184,6 +201,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** 결과 화면으로 전환한다(접근성 텍스트 + 버튼 표시). */
 function showResult(scene) {
+  shownScene = scene;
   openBtn.hidden = true;
   document.getElementById("verse-text").textContent = `${scene.verse.ref} ${scene.verse.text}`;
   document.getElementById("actions").hidden = false;
@@ -271,11 +289,11 @@ async function main() {
   openBtn.addEventListener("click", async () => {
     openBtn.hidden = true;
     localStorage.setItem(STORE_KEY, JSON.stringify({ v, p }));
-    showResult(scene);
     await animate(500, (t) => render(scene, { notif: 1 - t, card: t }));
     await sleep(300);
     await animate(900, (t) => render(scene, { card: 1, pic: t }));
     prepareFile();
+    showResult(scene);
   }, { once: true });
 }
 
