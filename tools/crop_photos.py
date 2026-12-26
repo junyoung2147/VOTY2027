@@ -7,16 +7,17 @@ from pathlib import Path
 from PIL import Image, ImageOps
 
 ROOT = Path(__file__).resolve().parent.parent
-# 파일명 끝 번호 → (left, top, 높이 비율). 모두 원본 폭·높이 대비 비율. None이면 원본 그대로(이미 2:3)
+# 파일명('KakaoTalk_' 뒤) → (left, top, 높이 비율). 모두 원본 폭·높이 대비 비율. None이면 원본 그대로(이미 2:3)
 CROPS = {
-    "211025672": (0.33, 0.15, 0.70),
-    "211040280": (0.43, 0.25, 0.75),
-    "211112171": None,
-    "211123123": None,
-    "211129363": (0.22, 0.20, 0.80),
-    "211143392": (0.36, 0.20, 0.75),
-    "211206952": (0.36, 0.10, 0.85),
-    "211208773": None,
+    "20261225_232414030": (0.36, 0.0, 1.0),    # 생일 풍선: 가로로 긴 글자라 'PPY' 위주
+    "20261225_232500079": (0.20, 0.0, 1.0),    # 성경과 꽃
+    "20261225_232500079_01": None,             # 강대상 테이블
+    "20261225_232511838": (0.33, 0.0, 1.0),    # LOVE 장미
+    "20261225_232535102": (0.35, 0.0, 1.0),    # 조명 보케
+    "20261225_232537406": None,                # 촛불
+    "20261225_232613749": (0.20, 0.0, 1.0),    # 무대 보케
+    "20261225_233056440": (0.25, 0.0, 1.0),    # 감정 카드
+    "20261226_090639429": (0.075, 0.15, 0.85), # 교회 앞 단체사진: 사람들을 조금 위로
 }
 
 
@@ -34,9 +35,10 @@ def crop_2x3(im: Image.Image, spec) -> Image.Image:
 
 
 if __name__ == "__main__":
-    srcs = sorted((ROOT / "photos_original").glob("KakaoTalk_*.jpg"))
+    srcs = sorted((ROOT / "photos_original").glob("KakaoTalk_*"))
+    assert len(srcs) == len(CROPS), "CROPS와 원본 개수가 다르다"
     for i, f in enumerate(srcs, 1):
         im = ImageOps.exif_transpose(Image.open(f)).convert("RGB")
-        im = crop_2x3(im, CROPS[f.stem.split("_")[-1]]).resize((720, 1080), Image.LANCZOS)
+        im = crop_2x3(im, CROPS[f.stem.removeprefix("KakaoTalk_")]).resize((720, 1080), Image.LANCZOS)
         im.save(ROOT / "photos" / f"2026pic_{i}.jpg", quality=85, optimize=True)  # exif 미전달 → 제거
     print(f"{len(srcs)}장 저장")
