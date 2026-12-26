@@ -6,7 +6,6 @@ const STORE_KEY = "voty2027";
 const W = 1080, H = 1350;
 const SCREEN = { x: 198, y: 339, w: 674, h: 1011 }; // frame.png의 투명 화면 영역(+2px 여유)
 const CARD = { x: 117, w: 846, bottom: 1240, r: 40, padX: 63, padTop: 58, padBottom: 60 };
-const CLOSED_H = 150;
 const MAX_CARD_H = 480;
 const FONT_SIZES = [34, 32, 30, 28, 26];
 const BROWN = "#7a3e10";
@@ -83,34 +82,64 @@ function drawCardBox(top, h) {
   ctx.restore();
 }
 
-/** 사진을 화면 영역에 cover 방식으로 그린다. */
-function drawPhoto(img) {
-  ctx.fillStyle = "#2b2b2b";
+/** 꺼진 검은 화면 위에 사진을 cover 방식으로 alpha만큼 그린다. */
+function drawPhoto(img, alpha) {
+  ctx.fillStyle = "#000";
   ctx.fillRect(SCREEN.x, SCREEN.y, SCREEN.w, SCREEN.h);
-  if (!img) return;
+  if (!img || alpha <= 0) return;
   const s = Math.max(SCREEN.w / img.width, SCREEN.h / img.height);
   const w = img.width * s, h = img.height * s;
+  ctx.globalAlpha = alpha;
   ctx.drawImage(img, SCREEN.x + (SCREEN.w - w) / 2, SCREEN.y + (SCREEN.h - h) / 2, w, h);
+  ctx.globalAlpha = 1;
 }
 
-/** 전체 카드를 그린다. t=0이면 '메시지 확인하기', t=1이면 말씀. 사이 값은 교차 페이드. */
-function render({ frame, photo, verse }, t) {
+// 폰 화면 상단의 푸시 알림 배너
+const NOTIF = { x: SCREEN.x + 22, y: SCREEN.y + 66, w: SCREEN.w - 44, h: 132, r: 30 };
+
+/** 알림 배너를 그린다. t=0 화면 위로 숨김, t=1 제자리. */
+function drawNotification(t) {
+  if (t <= 0) return;
+  const y = NOTIF.y - (1 - t) * 60;
+  ctx.save();
+  ctx.globalAlpha = t;
+  ctx.fillStyle = "rgb(245 242 236 / 0.95)";
+  ctx.beginPath();
+  ctx.roundRect(NOTIF.x, y, NOTIF.w, NOTIF.h, NOTIF.r);
+  ctx.fill();
+  // 앱 아이콘: 갈색 둥근 사각형 + 십자가
+  const ix = NOTIF.x + 24, iy = y + 30;
+  ctx.fillStyle = BROWN;
+  ctx.beginPath();
+  ctx.roundRect(ix, iy, 72, 72, 18);
+  ctx.fill();
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(ix + 32, iy + 14, 8, 44);
+  ctx.fillRect(ix + 20, iy + 26, 32, 8);
+  const tx = ix + 96;
+  ctx.textBaseline = "top";
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#1f1b18";
+  ctx.font = "700 28px Pretendard, sans-serif";
+  ctx.fillText("2027 올해의 말씀", tx, y + 32);
+  ctx.font = "400 27px Pretendard, sans-serif";
+  ctx.fillText("새 메시지가 도착했습니다", tx, y + 72);
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#8a827b";
+  ctx.font = "400 22px Pretendard, sans-serif";
+  ctx.fillText("지금", NOTIF.x + NOTIF.w - 26, y + 34);
+  ctx.restore();
+}
+
+/** 전체 장면을 그린다. notif: 알림, card: 말씀 카드, pic: 사진 (각 0~1) */
+function render({ frame, photo, verse }, { notif = 0, card = 0, pic = 0 }) {
   ctx.clearRect(0, 0, W, H);
-  drawPhoto(photo);
+  drawPhoto(photo, pic);
+  drawNotification(notif);
   if (frame) ctx.drawImage(frame, 0, 0, W, H);
 
-  if (t < 1) {
-    ctx.globalAlpha = 1 - t;
-    const top = CARD.bottom - CLOSED_H;
-    drawCardBox(top, CLOSED_H);
-    ctx.fillStyle = BROWN;
-    ctx.font = "700 38px Pretendard, sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("메시지 확인하기", W / 2, top + CLOSED_H / 2);
-  }
-  if (t > 0) {
-    ctx.globalAlpha = t;
+  if (card > 0) {
+    ctx.globalAlpha = card;
     const L = layoutVerse(verse);
     const top = CARD.bottom - L.h;
     drawCardBox(top, L.h);
@@ -127,16 +156,31 @@ function render({ frame, photo, verse }, t) {
   ctx.globalAlpha = 1;
 }
 
-/** 투명 버튼을 닫힌 카드 위치에 맞춘다. */
+/** 투명 버튼을 알림 배너 위치에 맞춘다. */
 function placeOpenButton() {
-  const top = CARD.bottom - CLOSED_H;
   Object.assign(openBtn.style, {
-    left: `${(CARD.x / W) * 100}%`,
-    top: `${(top / H) * 100}%`,
-    width: `${(CARD.w / W) * 100}%`,
-    height: `${(CLOSED_H / H) * 100}%`,
+    left: `${(NOTIF.x / W) * 100}%`,
+    top: `${(NOTIF.y / H) * 100}%`,
+    width: `${(NOTIF.w / W) * 100}%`,
+    height: `${(NOTIF.h / H) * 100}%`,
   });
 }
+
+/** ms 동안 0→1로 진행하며 step(t)를 호출한다(ease-out). */
+function animate(ms, step) {
+  return new Promise((resolve) => {
+    const start = performance.now();
+    const frame = (now) => {
+      const p = Math.min((now - start) / ms, 1);
+      step(1 - (1 - p) ** 3);
+      if (p < 1) requestAnimationFrame(frame);
+      else resolve();
+    };
+    requestAnimationFrame(frame);
+  });
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** 결과 화면으로 전환한다(접근성 텍스트 + 버튼 표시). */
 function showResult(scene) {
@@ -211,25 +255,27 @@ async function main() {
   const scene = { frame, photo, verse: VERSES[v] };
 
   if (saved) {
-    render(scene, 1);
+    render(scene, { card: 1, pic: 1 });
     showResult(scene);
     prepareFile();
     return;
   }
 
-  render(scene, 0);
+  // 검은 화면 → 알림 도착 → (알림 터치) → 말씀 → 사진
+  openBtn.hidden = true;
+  render(scene, {});
+  await sleep(1000);
+  await animate(450, (t) => render(scene, { notif: t }));
   placeOpenButton();
-  openBtn.addEventListener("click", () => {
+  openBtn.hidden = false;
+  openBtn.addEventListener("click", async () => {
+    openBtn.hidden = true;
     localStorage.setItem(STORE_KEY, JSON.stringify({ v, p }));
     showResult(scene);
-    const start = performance.now();
-    const step = (now) => {
-      const t = Math.min((now - start) / 500, 1);
-      render(scene, t);
-      if (t < 1) requestAnimationFrame(step);
-      else prepareFile();
-    };
-    requestAnimationFrame(step);
+    await animate(500, (t) => render(scene, { notif: 1 - t, card: t }));
+    await sleep(300);
+    await animate(900, (t) => render(scene, { card: 1, pic: t }));
+    prepareFile();
   }, { once: true });
 }
 
